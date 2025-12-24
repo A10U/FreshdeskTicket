@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Support Chat</title>
+    <!-- ใช้ Tailwind CSS สำหรับตกแต่ง -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- ใช้ Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Noto Sans Thai -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom Scrollbar */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Animation สำหรับจุด Typing */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .dot {
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+    </style>
+</head>
+<body class="h-screen w-full flex items-center justify-center bg-gray-100">
+
+    <!-- ส่วน Placeholder กลางหน้าจอ (จำลองเว็บหลัก) -->
+    <div class="text-center">
+        <h1 class="text-4xl font-bold text-gray-800 mb-4">ยินดีต้อนรับสู่หน้า Support</h1>
+        <p class="text-gray-600">กดปุ่มแชทมุมขวาล่างเพื่อแจ้งปัญหาได้เลยครับ 👇</p>
+        
+        <!-- แผงควบคุมสำหรับ Debug (เพิ่มมาใหม่) -->
+        <div class="mt-8 p-4 bg-white rounded-lg shadow-md inline-block text-left text-sm border border-gray-200">
+            <h3 class="font-bold text-gray-700 mb-2">⚙️ Developer Config</h3>
+            <div class="flex items-center gap-2 mb-2">
+                <label class="text-gray-600">Server Mode:</label>
+                <select id="mode-selector" class="border border-gray-300 rounded px-2 py-1 bg-gray-50 focus:outline-none focus:border-blue-500">
+                    <option value="test">Test Mode (กด Execute รอ)</option>
+                    <option value="prod">Production (กด Active แล้ว)</option>
+                </select>
+            </div>
+            <p id="current-url" class="text-xs text-gray-400 break-all max-w-md">URL: ...</p>
+        </div>
+    </div>
+
+    <!-- ================= CHAT WIDGET START ================= -->
+    
+    <!-- ปุ่มเปิดแชท (Floating Button) -->
+    <button id="chat-toggle-btn" class="fixed bottom-6 right-6 w-16 h-16 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg flex items-center justify-center transition-all transform hover:scale-110 z-50">
+        <i class="fas fa-comment-dots text-2xl"></i>
+    </button>
+
+    <!-- กล่อง Chat (Chat Box) -->
+    <div id="chat-container" class="fixed bottom-24 right-6 w-96 h-[500px] bg-white rounded-2xl shadow-2xl flex flex-col hidden overflow-hidden z-50 transition-all border border-gray-200">
+        
+        <!-- Header -->
+        <div class="bg-blue-600 p-4 text-white flex justify-between items-center shadow-md">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2 rounded-full">
+                    <i class="fas fa-robot text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg">Support AI</h3>
+                    <p class="text-xs text-blue-100 flex items-center gap-1">
+                        <span class="w-2 h-2 bg-green-400 rounded-full"></span> Online
+                    </p>
+                </div>
+            </div>
+            <button id="close-chat-btn" class="text-white/80 hover:text-white transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Chat Area (Message List) -->
+        <div id="message-list" class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+            <!-- ข้อความต้อนรับ -->
+            <div class="flex justify-start">
+                <div class="bg-white border border-gray-200 text-gray-800 rounded-2xl rounded-tl-none py-3 px-4 shadow-sm max-w-[80%]">
+                    สวัสดีครับ! มีปัญหาการใช้งาน หรือต้องการแจ้งเรื่องอะไร บอกผมได้เลยนะครับ 😊
+                </div>
+            </div>
+        </div>
+
+        <!-- Typing Indicator (ซ่อนอยู่) -->
+        <div id="typing-indicator" class="hidden px-4 pb-2">
+            <div class="flex items-center gap-2 bg-gray-200 rounded-full px-4 py-2 w-fit">
+                <div class="w-2 h-2 bg-gray-500 rounded-full dot"></div>
+                <div class="w-2 h-2 bg-gray-500 rounded-full dot"></div>
+                <div class="w-2 h-2 bg-gray-500 rounded-full dot"></div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 bg-white border-t border-gray-100">
+            <form id="chat-form" class="flex gap-2">
+                <input type="text" id="chat-input" 
+                    class="flex-1 border border-gray-300 rounded-full px-4 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm" 
+                    placeholder="พิมพ์ข้อความที่นี่..." autocomplete="off">
+                <button type="submit" 
+                    class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-full flex items-center justify-center transition shadow-md disabled:bg-gray-400">
+                    <i class="fas fa-paper-plane text-sm"></i>
+                </button>
+            </form>
+            <div class="text-center mt-2">
+                <p class="text-[10px] text-gray-400">Powered by n8n & Freshdesk</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script การทำงาน -->
+    <script>
+        // ================= CONFIGURATION =================
+        
+        // Timeout Config: 10 นาที (หน่วยมิลลิวินาที)
+        const REQUEST_TIMEOUT_MS = 10 * 60 * 1000; // 600,000 ms
+
+        // URL หลัก (Production)
+        const PROD_WEBHOOK = 'https://taggizmo3.app.n8n.cloud/webhook/a8dfd137-1af0-4d2d-b6e4-0912d65080c9';
+        
+        // URL ทดสอบ (Test) - เติม -test เข้าไปใน path
+        const TEST_WEBHOOK = 'https://taggizmo3.app.n8n.cloud/webhook-test/a8dfd137-1af0-4d2d-b6e4-0912d65080c9';
+        
+        // จัดการ Session ID (เพื่อให้ AI จำ Context ได้)
+        let sessionId = localStorage.getItem('n8n_chat_session');
+        if (!sessionId) {
+            sessionId = crypto.randomUUID(); // สร้าง ID ใหม่ถ้ายังไม่มี
+            localStorage.setItem('n8n_chat_session', sessionId);
+        }
+
+        // ================= DOM ELEMENTS =================
+        const chatToggleBtn = document.getElementById('chat-toggle-btn');
+        const closeChatBtn = document.getElementById('close-chat-btn');
+        const chatContainer = document.getElementById('chat-container');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const messageList = document.getElementById('message-list');
+        const typingIndicator = document.getElementById('typing-indicator');
+        
+        // Debug Elements
+        const modeSelector = document.getElementById('mode-selector');
+        const currentUrlDisplay = document.getElementById('current-url');
+
+        // ================= LOGIC สลับ URL =================
+        
+        const updateUrlDisplay = () => {
+            const mode = modeSelector.value;
+            const url = mode === 'test' ? TEST_WEBHOOK : PROD_WEBHOOK;
+            currentUrlDisplay.textContent = `Current URL: ${url}`;
+            return url;
+        };
+
+        // ตั้งค่าเริ่มต้นและ Event Listener
+        modeSelector.addEventListener('change', updateUrlDisplay);
+        updateUrlDisplay(); // Run ครั้งแรก
+
+        // ================= EVENT LISTENERS =================
+        
+        // เปิด-ปิด Chat
+        const toggleChat = () => {
+            chatContainer.classList.toggle('hidden');
+            if (!chatContainer.classList.contains('hidden')) {
+                chatInput.focus();
+                scrollToBottom();
+            }
+        };
+
+        chatToggleBtn.addEventListener('click', toggleChat);
+        closeChatBtn.addEventListener('click', toggleChat);
+
+        // ส่งข้อความ
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = chatInput.value.trim();
+            if (!message) return;
+
+            // 1. แสดงข้อความของ User ทันที
+            addMessage(message, 'user');
+            chatInput.value = '';
+            
+            // 2. แสดง Typing Indicator
+            showTyping(true);
+
+            // 3. เตรียม URL
+            const targetUrl = updateUrlDisplay();
+
+            // สร้าง Controller สำหรับ Timeout
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+            try {
+                // ยิง Webhook ไปหา n8n พร้อม Signal Timeout
+                const response = await fetch(targetUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        chatInput: message, // ชื่อตัวแปร input ที่พี่ใช้ใน n8n
+                        sessionId: sessionId // ส่ง Session ID ไปด้วย
+                    }),
+                    signal: controller.signal // แนบตัวจับเวลา
+                });
+                
+                // ถ้าโหลดเสร็จก่อนเวลา ให้ยกเลิกตัวจับเวลา
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                // 4. รับผลลัพธ์จาก n8n มาแสดง
+                const botReply = data.output || data.text || JSON.stringify(data); 
+                
+                showTyping(false);
+                addMessage(botReply, 'bot');
+
+            } catch (error) {
+                console.error('Error Details:', error);
+                showTyping(false);
+                
+                let errorMsg = `⚠️ <b>เกิดข้อผิดพลาด (${modeSelector.value} mode)</b>`;
+                
+                if (error.name === 'AbortError') {
+                    // กรณีรอนานเกิน 10 นาที (Timeout)
+                    errorMsg += `<br>⏳ <b>หมดเวลาเชื่อมต่อ (Timeout 10 นาที)</b><br>
+                    ระบบใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง หรือติดต่อเจ้าหน้าที่โดยตรง`;
+                } else if (error.message.includes('404')) {
+                    errorMsg += `<br>ไม่พบ Webhook URL นี้<br>
+                    - ถ้าใช้โหมด <b>Test</b>: อย่าลืมกดปุ่ม <b>Execute</b> ใน n8n ก่อน<br>
+                    - ถ้าใช้โหมด <b>Prod</b>: อย่าลืมกดปุ่ม <b>Active</b> มุมขวาบน`;
+                } else if (error.message.includes('Failed to fetch')) {
+                    errorMsg += `<br>เชื่อมต่อไม่ได้ (CORS)<br>
+                    - เช็คว่าตั้งค่า CORS ใน Webhook เป็น <b>*</b> หรือยัง?<br>
+                    - เช็คว่า URL Webhook ถูกต้องไหม`;
+                } else {
+                    errorMsg += `<br><small style="color:red">${error.message}</small>`;
+                }
+
+                addMessage(errorMsg, 'bot');
+            }
+        });
+
+        // ================= HELPER FUNCTIONS =================
+
+        function addMessage(text, sender) {
+            const div = document.createElement('div');
+            div.className = 'flex w-full ' + (sender === 'user' ? 'justify-end' : 'justify-start');
+            
+            const bubble = document.createElement('div');
+            // แปลง Link ให้คลิกได้ (Basic Regex)
+            const textWithLinks = text.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" class="underline text-blue-200 hover:text-white">$1</a>');
+
+            if (sender === 'user') {
+                bubble.className = 'bg-blue-600 text-white rounded-2xl rounded-tr-none py-3 px-4 shadow-sm max-w-[80%] text-sm';
+                bubble.innerHTML = text; // User ไม่ต้อง parse link ก็ได้
+            } else {
+                bubble.className = 'bg-white border border-gray-200 text-gray-800 rounded-2xl rounded-tl-none py-3 px-4 shadow-sm max-w-[80%] text-sm';
+                bubble.innerHTML = textWithLinks;
+            }
+
+            div.appendChild(bubble);
+            messageList.appendChild(div);
+            scrollToBottom();
+        }
+
+        function showTyping(show) {
+            if (show) {
+                typingIndicator.classList.remove('hidden');
+                scrollToBottom();
+            } else {
+                typingIndicator.classList.add('hidden');
+            }
+        }
+
+        function scrollToBottom() {
+            messageList.scrollTop = messageList.scrollHeight;
+        }
+    </script>
+</body>
+</html>
